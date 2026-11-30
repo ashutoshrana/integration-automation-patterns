@@ -13,6 +13,7 @@ import sys
 import time
 import types
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
@@ -554,14 +555,18 @@ class TestParallelWorkflow:
         assert results["only"] == "done"
 
     def test_tasks_run_concurrently(self, mod):
-        """Two 100 ms sleeps in parallel should take ~100 ms, not ~200 ms."""
+        rendezvous = Barrier(2, timeout=5)
+
+        def meet_then_return(value: str) -> str:
+            rendezvous.wait()
+            return value
+
         pw = mod.ParallelWorkflow()
-        pw.add_task("t1", lambda ctx: time.sleep(0.1))
-        pw.add_task("t2", lambda ctx: time.sleep(0.1))
-        start = time.monotonic()
-        pw.run({})
-        elapsed = time.monotonic() - start
-        assert elapsed < 0.18  # well under 200 ms serial execution
+        pw.add_task("t1", lambda ctx: meet_then_return("first"))
+        pw.add_task("t2", lambda ctx: meet_then_return("second"))
+
+        # The runner returns worker exceptions as values, so both must succeed.
+        assert pw.run({}) == {"t1": "first", "t2": "second"}
 
     # --- run_until_first_success ---
 
