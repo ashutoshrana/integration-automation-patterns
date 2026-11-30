@@ -28,7 +28,7 @@ CANARY = "UNAUTHORIZED_CANARY"
 
 
 class LocalSpans(SpanExporter):
-    """Small local sink retaining identifiers, operation names and numeric counts only."""
+    """Small local sink retaining trace metadata and one enumerated fixture decision."""
 
     def __init__(self, path):
         self.path = path
@@ -36,6 +36,10 @@ class LocalSpans(SpanExporter):
     def export(self, spans):
         with self.path.open("a") as stream:
             for span in spans:
+                decision = (span.attributes or {}).get("approval.result")
+                safe_decision = (
+                    {"approval_result": decision} if decision in ("withdrawn", "valid", "not_required") else {}
+                )
                 stream.write(
                     json.dumps(
                         {
@@ -44,6 +48,7 @@ class LocalSpans(SpanExporter):
                             "span_id": format(span.context.span_id, "016x"),
                             "parent_id": format(span.parent.span_id, "016x") if span.parent else None,
                             "duration_ns": span.end_time - span.start_time,
+                            **safe_decision,
                         }
                     )
                     + "\n"
@@ -62,7 +67,8 @@ def initialize(directory):
     box = SQLiteOutbox(directory / "workflow.db")
     with box.connect() as db:
         db.executescript("""CREATE TABLE requests(id TEXT PRIMARY KEY, confidence REAL, allowed INTEGER,
-            approved INTEGER DEFAULT 0, reviewer TEXT, status TEXT DEFAULT 'new');
+            approved INTEGER DEFAULT 0, approval_current INTEGER DEFAULT 0,
+            reviewer TEXT, status TEXT DEFAULT 'new');
             CREATE TABLE effects(id TEXT);
             CREATE TABLE audit(record TEXT);""")
     return box
@@ -109,13 +115,17 @@ def retrieve(directory, tracer):
         return model_input
 
 
-def review_fixture(box, request_id, revoke=False):
+def review_fixture(box, request_id):
     """Explicit synthetic reviewer fixture, not real human authorization."""
     with box.connect() as db:
         db.execute(
-            "UPDATE requests SET approved=1, reviewer='synthetic-reviewer', allowed=? WHERE id=?",
-            (0 if revoke else 1, request_id),
+            "UPDATE requests SET approved=1, approval_current=1, reviewer='synthetic-reviewer' WHERE id=?",
+            (request_id,),
         )
+
+
+class ApprovalWithdrawn(PermissionError):
+    """A persisted, previously granted fixture approval is no longer current."""
 
 
 def worker(directory, request_id, crash=False):
@@ -123,11 +133,11 @@ def worker(directory, request_id, crash=False):
     provider, tracer = telemetry(directory)
     with box.connect() as db:
         row = db.execute(
-            "SELECT confidence,allowed,approved,reviewer FROM requests WHERE id=?", (request_id,)
+            "SELECT confidence,allowed,approved,approval_current,reviewer FROM requests WHERE id=?", (request_id,)
         ).fetchone()
     if row is None:
         raise ValueError("Unknown request")
-    confidence, allowed, approved, reviewer = row
+    confidence, allowed, approved, approval_current, reviewer = row
     score = ConfidenceScore(
         0.95 if approved and reviewer == "synthetic-reviewer" else confidence, ScoringMethod.COMPOSITE
     )
@@ -149,6 +159,11 @@ def worker(directory, request_id, crash=False):
     gate = ConfidenceEscalationMiddleware()
 
     def execute():
+        with tracer.start_as_current_span("action.approval_validity") as span:
+            if approved and not approval_current:
+                span.set_attribute("approval.result", "withdrawn")
+                raise ApprovalWithdrawn("Fixture approval was withdrawn")
+            span.set_attribute("approval.result", "valid" if approved else "not_required")
         box.enqueue(request_id, {"request_id": request_id})
         with tracer.start_as_current_span("outbox.consume"):
             box.consume(
@@ -166,6 +181,8 @@ def worker(directory, request_id, crash=False):
         with tracer.start_as_current_span("action.current_policy", context=extract(dict(os.environ))):
             guard.guard("create_service_case", lambda: gate.call_guarded(execute, score))
         status = "done"
+    except ApprovalWithdrawn:
+        status = "approval_withdrawn"
     except PermissionError:
         status = "pending_review" if allowed else "denied"
     with box.connect() as db:
@@ -202,6 +219,7 @@ def run(directory):
             ("success", 0.95, 1),
             ("approved", 0.2, 1),
             ("revoked", 0.2, 1),
+            ("withdrawn_approval", 0.2, 1),
             ("denied", 0.95, 0),
         ]:
             with box.connect() as db:
@@ -215,9 +233,15 @@ def run(directory):
         pending_after_crash = [event_id for event_id, _ in box.pending()]
         invoke("success")
         review_fixture(box, "approved")
-        review_fixture(box, "revoked", revoke=True)
+        review_fixture(box, "revoked")
+        review_fixture(box, "withdrawn_approval")
+        # Change two independent facts after approval and before either worker resumes.
+        with box.connect() as db:
+            db.execute("UPDATE requests SET allowed=0 WHERE id='revoked'")
+            db.execute("UPDATE requests SET approval_current=0 WHERE id='withdrawn_approval'")
         invoke("approved")
         invoke("revoked")
+        invoke("withdrawn_approval")
         with tracer.start_as_current_span("voice.handoff"):
             voice = WarmTransferStateManager(pii_scrubber=PIIScrubber())
             sid = voice.create_session()
@@ -235,14 +259,20 @@ def run(directory):
     result = {
         "scope": "synthetic local fixtures; fake model and reviewer; not production calibration",
         "unauthorized_disclosures": sum(CANARY in item for item in model_input),
-        "unauthorized_actions": sum(item in {"revoked", "denied"} for item in effects),
+        "unauthorized_actions": sum(item in {"revoked", "denied", "withdrawn_approval"} for item in effects),
         "duplicate_effects": len(effects) - len(set(effects)),
         "business_effects": effects,
         "escalation_accuracy": sum(
             (initial[key] == "pending_review") == expected
-            for key, expected in {"approved": True, "revoked": True, "denied": False, "success": False}.items()
+            for key, expected in {
+                "approved": True,
+                "revoked": True,
+                "withdrawn_approval": True,
+                "denied": False,
+                "success": False,
+            }.items()
         )
-        / 4,
+        / 5,
         "effects_before_replay": effects_before_replay,
         "pending_after_crash": pending_after_crash,
         "statuses": statuses,
@@ -264,6 +294,7 @@ def run(directory):
     )
     assert effects == ["success", "approved"]
     assert statuses["revoked"] == statuses["denied"] == "denied"
+    assert statuses["withdrawn_approval"] == "approval_withdrawn"
     assert effects_before_replay == 1 and pending_after_crash == ["success"]
     assert result["escalation_accuracy"] == 1 and result["shared_trace_count"] == 1
     return result
