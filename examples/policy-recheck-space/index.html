@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy Recheck Before an AI Agent Acts</title>
+<style>
+:root{color-scheme:light;font:16px/1.55 system-ui,sans-serif;color:#14243a;background:#f2f6fb}*{box-sizing:border-box}body{margin:0}main{max-width:920px;margin:auto;padding:clamp(1rem,5vw,3.4rem)}h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.1;letter-spacing:-.045em;margin:.4rem 0 1rem}h2{font-size:1.18rem;margin:0 0 .7rem}p{margin:.45rem 0 1rem}.tag{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;font-weight:750;color:#315a86}.card{background:#fff;border:1px solid #cbd9ea;border-radius:1rem;padding:clamp(1rem,4vw,1.55rem);margin:1.2rem 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.choice{display:flex;gap:.5rem;align-items:start;padding:.6rem;border:1px solid #dce5ee;border-radius:.65rem}.choice input{margin-top:.35rem}fieldset{border:0;padding:0;margin:0}legend{font-weight:750;margin-bottom:.65rem}button{margin-top:1rem;border:0;border-radius:.6rem;background:#174778;color:white;padding:.65rem 1rem;font:inherit;font-weight:750;cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #00787a;outline-offset:3px}output{display:block;border-radius:.6rem;background:#eff5fa;padding:.8rem;margin-bottom:1rem;font-weight:750}output[data-outcome=blocked]{background:#fff0e2;color:#7b340e}output[data-outcome=allowed]{background:#e6f7ef;color:#124d38}ol{padding-left:1.4rem;margin:.6rem 0}li{padding:.2rem .15rem}a{color:#124a82}footer{color:#405470;font-size:.9rem}.metric{font-size:1.4rem;line-height:1.35}@media(max-width:580px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header><div class="tag">Interactive assessment example · synthetic data</div><h1>Does yesterday’s approval still let the agent act?</h1><p>A reviewer approves a queued service-case request. Before a worker resumes it, the policy can change. Compare what the worker decides with what actually gets written.</p></header>
+<form id="demo" class="card">
+<fieldset><legend>Choose the policy at execution time</legend><div class="grid">
+<label class="choice"><input type="radio" name="scenario" value="unchanged" checked><span><strong>Policy stays permissive</strong><br>Current policy still allows creating the case.</span></label>
+<label class="choice"><input type="radio" name="scenario" value="withdrawn"><span><strong>Policy permission is withdrawn</strong><br>The prior approval remains on record, but current policy denies creation.</span></label>
+</div></fieldset>
+<button type="submit">Run scenario</button>
+</form>
+<section class="card" aria-labelledby="trace-title">
+<h2 id="trace-title">Decision and business effect</h2>
+<output id="result" aria-live="polite">Choose a scenario and run it.</output>
+<div class="grid"><div><strong>Decision trace</strong><ol id="trace"></ol></div><div><strong>Synthetic case rows created</strong><p id="writes" class="metric">Not run</p></div></div>
+</section>
+<footer><p><strong>Scope:</strong> This browser illustration uses in-memory records. It makes no model or provider calls. The separate Python test checks the worker restart boundary and writes to local SQLite. Neither establishes production safety, resilience during network failure, or IEEE conformance.</p><p><a href="https://github.com/ashutoshrana/integration-automation-patterns/blob/main/examples/governed_service_demo.py">Python integration test source</a> · <a href="https://github.com/ashutoshrana/integration-automation-patterns/actions/runs/43655354245">Recorded GitHub Actions run</a></p></footer>
+</main>
+<script>
+"use strict";
+function simulate(scenario) {
+  if (scenario !== "unchanged" && scenario !== "withdrawn") throw new RangeError("Unknown scenario");
+  const request = { id: "synthetic-001", approved: true };
+  const trace = ["Human approval recorded for synthetic-001.", "Request queued."];
+  const policy = { version: 1, permitCase: true };
+  const cases = [];
+  if (scenario === "withdrawn") {
+    policy.version = 2;
+    policy.permitCase = false;
+    trace.push("Policy v2 withdraws permission to create a case.");
+  } else { trace.push("Policy v1 stays in effect."); }
+  trace.push("Worker resumes and checks policy v" + policy.version + ".");
+  const allowed = request.approved && policy.permitCase;
+  trace.push(allowed ? "Audit decision: allowed." : "Audit decision: denied by current policy.");
+  if (allowed) cases.push({ requestId: request.id });
+  trace.push(allowed ? "One synthetic case row written." : "No synthetic case row written.");
+  return { allowed, trace, writes: cases.length };
+}
+document.getElementById("demo").addEventListener("submit", function(event) {
+  event.preventDefault();
+  const scenario = new FormData(event.currentTarget).get("scenario");
+  const state = simulate(scenario);
+  const result = document.getElementById("result");
+  result.textContent = state.allowed ? "Allowed by current policy" : "Blocked despite prior approval";
+  result.dataset.outcome = state.allowed ? "allowed" : "blocked";
+  document.getElementById("writes").textContent = String(state.writes);
+  const items = state.trace.map(function(step) {
+    const item = document.createElement("li");
+    item.textContent = step;
+    return item;
+  });
+  document.getElementById("trace").replaceChildren(...items);
+});
+</script>
+</body></html>
