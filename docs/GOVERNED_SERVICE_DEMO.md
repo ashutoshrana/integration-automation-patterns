@@ -2,12 +2,14 @@
 
 This example composes five libraries with a fake model, synthetic records, and an explicitly synthetic reviewer. It makes no provider calls, sends no telemetry over the network, and creates no real Salesforce or other external records. Business effects are rows in a local SQLite database.
 
+Try the [public policy-recheck demo](https://ashuenterprise-policy-recheck-demo.static.hf.space/) for a focused, in-browser illustration. It compares one simulated write when policy still allows a previously approved action with zero writes when permission is withdrawn. The browser uses in-memory state; the Python integration below separately verifies the subprocess and SQLite behavior.
+
 ## One-command bootstrap and run
 
 With the five repositories checked out as siblings at the revisions below, run this single shell command from `integration-automation-patterns`:
 
 ```sh
-python3 -m venv .venv-demo && .venv-demo/bin/python -m pip install -e '.[test]' -e ../enterprise-rag-patterns -e ../regulated-ai-governance -e ../confidence-escalation -e ../voice-ai-governance opentelemetry-sdk==1.45.1 && .venv-demo/bin/python examples/governed_service_demo.py
+python3 -m venv .venv-demo && .venv-demo/bin/python -m pip install -e '.[test]' -e ../enterprise-rag-patterns -e ../regulated-ai-governance -e ../confidence-escalation -e ../voice-ai-governance opentelemetry-sdk==1.45.1 opentelemetry-api==1.45.1 && .venv-demo/bin/python examples/governed_service_demo.py
 ```
 
 Dependency installation requires network access; the demo itself uses only local files and processes. Python 3.10+ is required by the integration library. Tested locally on Python 3.14.4; the dedicated CI job uses Python 3.12. To repeat after installation, run only `.venv-demo/bin/python examples/governed_service_demo.py`.
@@ -25,7 +27,7 @@ The [dedicated CI workflow](../.github/workflows/governed-service-demo.yml) inst
 | confidence-escalation | `b704ac7c695a65ce5c87cff6ea109de3b75be76a` |
 | voice-ai-governance | `a24efbc61bb76265588ae375d520a7a543fdc38b` |
 
-The integration package is the current checkout. OpenTelemetry API/SDK 1.44.0 uses semantic-conventions package 0.65b0. This demo uses general trace/span IDs, parent relationships, names, and durations; it does not claim conformance to evolving GenAI semantic attributes. No prompts, model responses, entity values, or approval text are included in spans. For future GenAI attribute mapping, use the [official development conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/README.md) and pin the adopted schema. The local exporter is deliberately independent of that changing schema.
+The integration package is the current checkout. The demo uses OpenTelemetry API/SDK 1.45.1 and semantic-conventions package 0.66b1. This demo uses general trace/span IDs, parent relationships, names, and durations; it does not claim conformance to evolving GenAI semantic attributes. No prompts, model responses, entity values, or approval text are included in spans. For future GenAI attribute mapping, use the [official development conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/README.md) and pin the adopted schema. The local exporter is deliberately independent of that changing schema.
 
 ## What the scenarios prove
 

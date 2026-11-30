@@ -21,6 +21,8 @@ For backend and platform engineers connecting business systems or building agent
 | Let an authenticated agent enqueue work | [MCP setup](#durable-delivery-and-authenticated-mcp) | Verified identity + strict request → durable event or rejection |
 | See retrieval, review, execution and handoff together | [Combined demo guide](docs/GOVERNED_SERVICE_DEMO.md) and [executable](examples/governed_service_demo.py) | Synthetic requests → persisted approvals, local business effects, scrubbed handoff and local traces |
 
+To try the policy recheck without installing anything, open the [interactive browser demo](https://ashuenterprise-policy-recheck-demo.static.hf.space/) or view its [source](examples/policy-recheck-space/).
+
 The [portfolio guide](https://github.com/ashutoshrana/ashutoshrana/blob/main/PROJECT_GUIDE.md) explains how this package relates to the other libraries.
 
 ---

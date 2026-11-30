@@ -108,11 +108,11 @@ import math
 import random
 import threading
 import time
-from dataclasses import dataclass, field
-from datetime import datetime
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Callable, Optional
-
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Pattern 1 — Bulkhead
@@ -361,7 +361,7 @@ class ServiceHealth:
     status: HealthStatus
     latency_ms: float
     last_checked: datetime
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
 
 @dataclass
@@ -462,7 +462,7 @@ class HealthCheckAggregator:
             healthy_count=healthy,
             degraded_count=degraded,
             unhealthy_count=unhealthy,
-            checked_at=datetime.utcnow(),
+            checked_at=datetime.now(timezone.utc),
         )
 
     def check_service(self, service_name: str) -> ServiceHealth:
@@ -473,7 +473,7 @@ class HealthCheckAggregator:
         """
         check_fn = self._checks[service_name]
         start = time.monotonic()
-        error_msg: Optional[str] = None
+        error_msg: str | None = None
         passed = False
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as exe:
@@ -500,7 +500,7 @@ class HealthCheckAggregator:
             service_name=service_name,
             status=status,
             latency_ms=latency_ms,
-            last_checked=datetime.utcnow(),
+            last_checked=datetime.now(timezone.utc),
             error_message=error_msg,
         )
 
@@ -690,7 +690,7 @@ def _demo_retry_with_jitter() -> None:
     def flaky() -> str:
         attempt_counter["n"] += 1
         if attempt_counter["n"] < 3:
-            raise IOError(f"transient error (attempt {attempt_counter['n']})")
+            raise OSError(f"transient error (attempt {attempt_counter['n']})")
         return "success"
 
     result = retry.execute(flaky)
