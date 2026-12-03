@@ -200,6 +200,20 @@ class TraceContext:
             sampling_flag=self.sampling_flag,
         )
 
+    def to_event_envelope(self, event_id: str, event_type: str, source_system: str, payload: dict) -> object:
+        """Copy this span onto an ``EventEnvelope`` using the library trace carrier."""
+        from integration_automation_patterns import EventEnvelope
+        from integration_automation_patterns import TraceContext as LibraryTrace
+
+        envelope = EventEnvelope(
+            event_id=event_id,
+            event_type=event_type,
+            source_system=source_system,
+            payload=payload,
+        )
+        envelope.set_trace(LibraryTrace(traceparent=self.to_traceparent()))
+        return envelope
+
 
 # ---------------------------------------------------------------------------
 # Pattern 2 — Span

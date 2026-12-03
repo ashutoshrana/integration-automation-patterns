@@ -13,7 +13,12 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver.exceptions import ToolError
 
-from integration_automation_patterns.mcp_server_v2 import JWTVerifier, create_mcp_server
+from integration_automation_patterns.mcp_server_v2 import (
+    DEPRECATED_MCP_FEATURES,
+    JWTVerifier,
+    advertised_deprecated_features,
+    create_mcp_server,
+)
 from integration_automation_patterns.sqlite_outbox import SQLiteOutbox
 from integration_automation_patterns.trace_context import TraceContext
 
@@ -191,6 +196,23 @@ async def test_v2_audit_acknowledgment_keeps_commit_marker(tmp_path, monkeypatch
     if failure == "after":
         await server.call_tool("enqueue_event", args)
         assert len(store.pending()) == 1
+
+
+def test_v2_server_does_not_advertise_deprecated_features(tmp_path):
+    verifier = JWTVerifier(
+        "unused",
+        "https://issuer.example",
+        "https://events.example/mcp",
+        {"alice": frozenset({"events:write"})},
+    )
+    server = create_mcp_server(
+        SQLiteOutbox(tmp_path / "caps.db"),
+        verifier,
+        lambda _record: None,
+        approved_permissions=frozenset({"events:write"}),
+    )
+    assert advertised_deprecated_features(server) == frozenset()
+    assert set(DEPRECATED_MCP_FEATURES) == {"roots", "sampling", "logging"}
 
 
 def test_v2_module_does_not_import_removed_fastmcp_package():

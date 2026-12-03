@@ -15,6 +15,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Qualify `kafka-python` 2.3.2 and 3.0.13 against the Kafka envelope's producer record and cap the extra below 4. The library does not import a Kafka client.
 - Mark the RabbitMQ, SQS/SNS, Azure Service Bus, and Google Pub/Sub envelopes as implemented. Record 0.45.0 and 0.46.0 as released on 2026-11-02.
 - Pin `actions/checkout` to v7.0.1. The governed-service demo workflow uses the same checkout pin and the setup-python pin already used by CI.
+- Verify Twilio `X-Twilio-Signature` for form and JSON bodies, including HMAC-SHA256 shared keys, against the Twilio Python validator's published vectors.
+- Add `confluent-kafka` and `aiokafka` extras. Both receive the Kafka envelope through explicit kwargs; the core package still imports neither client.
+- Document that MCP roots, sampling, and logging are deprecated as of protocol 2026-07-28 and keep them off the v2 server.
+- Move GitHub Actions to the researched current majors: setup-python v7.1.0, codecov-action v7.1.1, labeler v7.0.0, and stale v11.0.0. The publish action stays on v1.14.3, the GHSA-5xjx-3w67-w9x9 fix.
+- Teach examples 24 and 39 to build an `EventEnvelope` from their span context.
 
 ## [0.46.0] — 2026-11-02
 

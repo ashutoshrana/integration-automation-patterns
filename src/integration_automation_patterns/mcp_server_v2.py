@@ -35,11 +35,36 @@ from .mcp_support import (
 from .sqlite_outbox import SQLiteOutbox
 
 __all__ = [
+    "DEPRECATED_MCP_FEATURES",
     "EnqueueRequest",
     "JWTVerifier",
     "MCPAuditDeliveryError",
+    "advertised_deprecated_features",
     "create_mcp_server",
 ]
+
+# Protocol 2026-07-28 (SEP-2577) deprecates these three features. This server
+# does not register them. Replacements are the supported path.
+DEPRECATED_MCP_FEATURES: dict[str, str] = {
+    "roots": "Pass directories or files as tool arguments or resource URIs.",
+    "sampling": "Call the model provider from application code. Do not ask the MCP client to sample.",
+    "logging": "Write server logs to stderr or export OpenTelemetry. Trace context already travels in _meta.",
+}
+
+
+def advertised_deprecated_features(server: Any) -> frozenset[str]:
+    """Return any deprecated roots, sampling, or logging features this server still exposes."""
+    lowlevel = server._lowlevel_server
+    capabilities = lowlevel.get_capabilities(protocol_version="2026-07-28")
+    handlers = set(lowlevel._request_handlers)
+    found: set[str] = set()
+    if getattr(capabilities, "logging", None) is not None or "logging/setLevel" in handlers:
+        found.add("logging")
+    if "roots/list" in handlers:
+        found.add("roots")
+    if "sampling/createMessage" in handlers:
+        found.add("sampling")
+    return frozenset(found)
 
 
 class StrictMetadata(FuncMetadata):

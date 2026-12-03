@@ -15,6 +15,11 @@ def test_python_floor_and_mcp_ranges():
     assert any(item.startswith("mcp>=2.3,<3") for item in extras["mcp-v2"])
     assert "mcp-v2" not in extras["dev"]
     assert "kafka-python>=2.3.2,<4" in extras["kafka"]
+    assert any(item.startswith("confluent-kafka>=2.16.2") for item in extras["confluent-kafka"])
+    assert any(item.startswith("aiokafka>=0.15.0") for item in extras["aiokafka"])
+    ecosystem = (ROOT / "ECOSYSTEM.md").read_text()
+    twilio = next(line for line in ecosystem.splitlines() if line.startswith("| Twilio |"))
+    assert "Implemented" in twilio
     ci = (ROOT / ".github/workflows/ci.yml").read_text()
     assert '"3.10"' not in ci
     assert "mcp-v2" in ci

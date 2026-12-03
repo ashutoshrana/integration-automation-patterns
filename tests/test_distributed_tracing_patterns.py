@@ -486,3 +486,10 @@ class TestIntegration:
         tracer.finish_span(span)
         provider.force_flush()
         assert len(exporter.get_finished_spans()) == 0
+
+    def test_span_becomes_library_event_envelope(self, m):
+        context = m.TraceContext(trace_id="a" * 32, parent_id="b" * 16, trace_flags=0x01, trace_state="vendor=one")
+        envelope = context.to_event_envelope("evt-1", "order.created", "gateway", {"id": "1"})
+        assert envelope.event_id == "evt-1"
+        assert envelope.get_trace().traceparent == context.to_traceparent()
+        assert envelope.get_trace().tracestate == "vendor=one"

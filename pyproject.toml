@@ -56,6 +56,8 @@ test = ["pytest>=9.0.3", "pytest-cov>=4.0", "pytest-asyncio>=1.3.0"]
 lint = ["ruff>=0.4.0"]
 typecheck = ["mypy>=1.0"]
 kafka = ["kafka-python>=2.3.2,<4"]
+confluent-kafka = ["confluent-kafka>=2.16.2,<3"]
+aiokafka = ["aiokafka>=0.15.0,<1"]
 fastapi = ["fastapi>=0.133.0", "starlette>=1.3.1", "httpx>=0.27.1"]
 pydantic = ["pydantic>=2.12.0"]
 # v1 adapter. Dependabot ignores mcp major updates; do not widen this extra to v2.
