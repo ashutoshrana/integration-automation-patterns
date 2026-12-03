@@ -30,9 +30,12 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
+from .trace_context import TraceContext, copy_with_trace, normalize_carrier, trace_body_fields, trace_fields_from
 
 
 @dataclass
@@ -54,6 +57,9 @@ class KafkaEventEnvelope:
         partition: Assigned Kafka partition (set on consume; ``None`` on produce).
         offset: Kafka offset within the partition (set on consume; ``None`` on produce).
         dead_letter_reason: If non-None, this envelope should be routed to the DLQ.
+        traceparent: Optional W3C traceparent copied onto the Kafka record headers.
+        tracestate: Optional W3C tracestate copied with ``traceparent``.
+        baggage: Optional W3C baggage copied with ``traceparent``.
     """
 
     event_id: str
@@ -63,11 +69,18 @@ class KafkaEventEnvelope:
     topic: str
     partition_key: str
     schema_version: str = "1.0"
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     headers: dict[str, str] = field(default_factory=dict)
     partition: int | None = None
     offset: int | None = None
     dead_letter_reason: str | None = None
+    traceparent: str = ""
+    tracestate: str = ""
+    baggage: str = ""
+
+    def with_trace(self, trace: TraceContext | None) -> KafkaEventEnvelope:
+        """Return a copy carrying ``trace`` on the Kafka record headers."""
+        return copy_with_trace(self, trace)
 
     @classmethod
     def create(
@@ -115,6 +128,7 @@ class KafkaEventEnvelope:
         offset: int,
         key: str | bytes | None,
         value: bytes | str,
+        message_headers: Mapping[str, Any] | list[Any] | None = None,
     ) -> KafkaEventEnvelope:
         """
         Deserialise a consumed Kafka record into a KafkaEventEnvelope.
@@ -133,6 +147,7 @@ class KafkaEventEnvelope:
         data: dict[str, Any] = json.loads(raw)
 
         partition_key = key.decode("utf-8") if isinstance(key, bytes) else (key or "")
+        traceparent, tracestate, baggage = trace_fields_from(normalize_carrier(message_headers), data)
 
         return cls(
             event_id=data.get("event_id", str(uuid.uuid4())),
@@ -145,11 +160,14 @@ class KafkaEventEnvelope:
             created_at=(
                 datetime.fromisoformat(data["created_at"].replace("Z", "+00:00"))
                 if "created_at" in data
-                else datetime.now(timezone.utc)
+                else datetime.now(UTC)
             ),
             headers=data.get("headers", {}),
             partition=partition,
             offset=offset,
+            traceparent=traceparent,
+            tracestate=tracestate,
+            baggage=baggage,
         )
 
     def to_producer_record(self) -> dict[str, Any]:
@@ -169,11 +187,14 @@ class KafkaEventEnvelope:
             "created_at": self.created_at.isoformat(),
             "headers": self.headers,
         }
+        body.update(trace_body_fields(self.traceparent, self.tracestate, self.baggage))
+        headers = dict(self.headers)
+        headers.update(trace_body_fields(self.traceparent, self.tracestate, self.baggage))
         return {
             "topic": self.topic,
             "key": self.partition_key,
             "value": json.dumps(body, ensure_ascii=False).encode("utf-8"),
-            "headers": [(k, v.encode("utf-8")) for k, v in self.headers.items()],
+            "headers": [(k, v.encode("utf-8")) for k, v in headers.items()],
         }
 
     def mark_dead_letter(self, reason: str) -> KafkaEventEnvelope:

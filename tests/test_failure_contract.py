@@ -41,12 +41,8 @@ def test_failure_contract_processes_http_and_baseline(tmp_path):
     assert result["lock"]["created"] is True
     contention = result["lock"]["observed_contention"]
     assert contention["confirmed"] is True
-    if sys.version_info >= (3, 11):
-        assert contention["code"] in (5, 6)
-        assert contention["name"] in ("SQLITE_BUSY", "SQLITE_LOCKED")
-    else:
-        assert contention["evidence"] == "sqlite_exception_message"
-        assert contention["message"] in ("database is locked", "database table is locked")
+    assert contention["code"] in (5, 6)
+    assert contention["name"] in ("SQLITE_BUSY", "SQLITE_LOCKED")
     assert result["backlog"]["records"] == 8
     assert result["backlog"]["python_peak_bytes"] > 0
 

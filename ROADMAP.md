@@ -1,21 +1,21 @@
 # Public Roadmap
 
-## 1. Event flow reference patterns
+PyPI serves 0.46.0, released 2026-11-02. The notes below describe the tree after that release, including changes that are not in the published distribution yet. This is not a delivery schedule.
 
-- publish a canonical event flow for cross-system updates
-- show retry-safe event consumption and deduplication
+## Shipped
 
-## 2. Workflow orchestration boundaries
+- Event envelopes for Kafka, RabbitMQ, SQS/SNS, Azure Service Bus, and Google Pub/Sub
+- Transactional SQLite outbox, consumer inbox deduplication, and optional SQLite replay markers
+- Saga orchestration, sync boundaries, circuit breaker, retry policy, and rate limiters
+- Webhook signature checks for GitHub, Stripe, Salesforce, and ServiceNow
+- Authenticated MCP SDK v1 resource server (`mcp>=1.30,<2`) and a separate SDK v2 adapter (`mcp>=2.3,<3`)
+- Optional W3C trace context on envelopes, webhooks, broker headers, and MCP `_meta`
 
-- define what belongs in orchestration logic vs system-specific integrations
-- add examples for approval and escalation checkpoints
+## Not in this library yet
 
-## 3. System-of-record synchronization
+- Redis Streams envelope
+- HubSpot and Twilio webhook signature checks
+- Bulkhead isolation and a callable deadline helper
+- AI-framework adapters. Those stay in the sibling governance libraries; this package keeps the integration primitives they call
 
-- document outbound action logging
-- add examples for CRM, ERP, and case-system updates
-
-## 4. Observability and recovery
-
-- add runbook notes
-- add failure classification and recovery guidance
+Before a release, compare this file, `ECOSYSTEM.md`, and `CHANGELOG.md` with `pyproject.toml` and the modules under `src/integration_automation_patterns/`.

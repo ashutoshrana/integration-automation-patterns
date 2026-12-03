@@ -6,7 +6,8 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
-    # The MCP adapter uses the v1 API; v2 requires a separately tested migration.
+    # The v1 extra stays on mcp<2. SDK v2 is the separate mcp-v2 extra.
+    # Ignore major updates for either extra; a future major still needs its own adapter.
     ignore:
       - dependency-name: "mcp"
         update-types: ["version-update:semver-major"]

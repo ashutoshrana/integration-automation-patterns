@@ -5,7 +5,11 @@ sampling traces, and exporting telemetry data.
 
 Demonstrates seven complementary patterns that together implement a production-
 grade distributed tracing pipeline compatible with the OpenTelemetry (OTel)
-specification and the W3C Trace Context recommendation:
+specification and the W3C Trace Context recommendation.
+
+The library carrier for the same headers is ``EventEnvelope`` (``traceparent``,
+``tracestate``, ``baggage``), shared with webhooks, broker envelopes, and MCP
+``_meta``. This example stays a standalone teaching implementation:
 
     Pattern 1 — TraceContext (W3C Trace Context propagation):
                 Carries the four fields mandated by the W3C Trace Context Level-1

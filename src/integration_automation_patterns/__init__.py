@@ -5,7 +5,7 @@ __version__ = "0.46.0"
 from .azure_servicebus_envelope import AzureServiceBusEnvelope
 from .cdc_event import CDCEvent, CDCOperation, CDCSourceMetadata
 from .circuit_breaker import CircuitBreaker, CircuitOpenError, CircuitState
-from .event_envelope import DeliveryStatus, EventEnvelope, RetryPolicy
+from .event_envelope import DeliveryStatus, EventEnvelope, RetryPolicy, TraceContext
 from .gcp_pubsub_envelope import GCPPubSubEnvelope
 from .kafka_envelope import KafkaEventEnvelope
 from .outbox import AsyncOutboxProcessor, OutboxProcessor, OutboxRecord
@@ -28,6 +28,7 @@ __all__ = [
     "DeliveryStatus",
     "EventEnvelope",
     "RetryPolicy",
+    "TraceContext",
     # Broker-specific envelopes
     "KafkaEventEnvelope",
     "SQSEventEnvelope",

@@ -20,7 +20,7 @@ Platform-agnostic — the primitives work regardless of vendor.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
@@ -74,7 +74,7 @@ class SyncConflict:
     value_b: Any
     record_id: str
     last_sync_value: Any = None
-    detected_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    detected_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     system_a_modified_at: datetime | None = None
     system_b_modified_at: datetime | None = None
 

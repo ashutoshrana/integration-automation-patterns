@@ -13,6 +13,7 @@ import os
 import sys
 import time
 import types
+from datetime import UTC
 
 import pytest
 
@@ -108,7 +109,7 @@ class TestTraceContext:
 
 class TestSpan:
     def _make_span(self, m) -> object:
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         ctx = m.TraceContext.new_root()
         return m.Span(
@@ -116,7 +117,7 @@ class TestSpan:
             trace_context=ctx,
             operation_name="test_op",
             service_name="test-svc",
-            start_time=datetime.now(timezone.utc),
+            start_time=datetime.now(UTC),
         )
 
     # 10 — finish sets end_time
@@ -333,7 +334,7 @@ class TestTracerProvider:
 
 class TestInMemorySpanExporter:
     def _make_finished_span(self, m):
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         ctx = m.TraceContext.new_root()
         span = m.Span(
@@ -341,7 +342,7 @@ class TestInMemorySpanExporter:
             trace_context=ctx,
             operation_name="op",
             service_name="svc",
-            start_time=datetime.now(timezone.utc),
+            start_time=datetime.now(UTC),
         )
         span.finish()
         return span

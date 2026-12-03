@@ -56,8 +56,10 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
+from .trace_context import TraceContext, copy_with_trace, trace_body_fields, trace_fields_from
 
 
 @dataclass
@@ -93,7 +95,7 @@ class RabbitMQEnvelope:
     exchange: str
     routing_key: str
     schema_version: str = "1.0"
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     correlation_id: str | None = None
     reply_to: str | None = None
     ttl_ms: int | None = None
@@ -102,6 +104,13 @@ class RabbitMQEnvelope:
     redelivered: bool = False
     death_count: int = 0
     dead_letter_reason: str | None = None
+    traceparent: str = ""
+    tracestate: str = ""
+    baggage: str = ""
+
+    def with_trace(self, trace: TraceContext | None) -> RabbitMQEnvelope:
+        """Return a copy carrying ``trace`` on the AMQP headers and body."""
+        return copy_with_trace(self, trace)
 
     @classmethod
     def create(
@@ -203,6 +212,10 @@ class RabbitMQEnvelope:
         # x-death header: list of death records from RabbitMQ DLX
         x_death = headers.get("x-death", [])
         death_count = sum(int(d.get("count", 1)) for d in x_death) if isinstance(x_death, list) else 0
+        traceparent, tracestate, baggage = trace_fields_from(
+            {str(key): value for key, value in headers.items() if isinstance(value, str)},
+            data,
+        )
 
         return cls(
             event_id=message_id,
@@ -215,7 +228,7 @@ class RabbitMQEnvelope:
             created_at=(
                 datetime.fromisoformat(data["created_at"].replace("Z", "+00:00"))
                 if "created_at" in data
-                else datetime.now(timezone.utc)
+                else datetime.now(UTC)
             ),
             correlation_id=correlation_id,
             reply_to=reply_to,
@@ -223,6 +236,9 @@ class RabbitMQEnvelope:
             delivery_tag=delivery_tag,
             redelivered=redelivered,
             death_count=death_count,
+            traceparent=traceparent,
+            tracestate=tracestate,
+            baggage=baggage,
         )
 
     def to_amqp_body(self) -> bytes:
@@ -240,6 +256,7 @@ class RabbitMQEnvelope:
             "schema_version": self.schema_version,
             "created_at": self.created_at.isoformat(),
         }
+        body.update(trace_body_fields(self.traceparent, self.tracestate, self.baggage))
         return json.dumps(body, ensure_ascii=False).encode("utf-8")
 
     def to_amqp_properties(self) -> dict[str, Any]:
@@ -259,6 +276,7 @@ class RabbitMQEnvelope:
                 "event_type": self.event_type,
                 "source_system": self.source_system,
                 "schema_version": self.schema_version,
+                **trace_body_fields(self.traceparent, self.tracestate, self.baggage),
             },
         }
         if self.correlation_id is not None:

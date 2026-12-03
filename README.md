@@ -60,7 +60,7 @@ EventEnvelope (event_id, idempotency_key, source, schema_version)
 
 Installer examples keep the security-qualified package floor. If that release is not yet available on PyPI, use the reviewed checkout or wheel; do not drop the floor to make pip select an older distribution.
 
-Use a maintained Python 3.11+ runtime for production. Python 3.10 core compatibility remains available as legacy support.
+Requires Python 3.11 or newer. Python 3.10 reached end of life on 1 October 2026.
 
 ```bash
 pip install 'integration-automation-patterns>=0.46.0'
@@ -80,14 +80,15 @@ The 2026-11-02 qualification resolves/audits minimum and current graphs on Pytho
 
 | Extra | Qualified dependency floor | Dependency Python floor |
 |---|---|---|
-| `kafka` | kafka-python 2.3.2 | project core 3.10 |
-| `fastapi` | FastAPI 0.133.0, Starlette 1.3.1, HTTPX 0.27.1 | 3.10 |
-| `pydantic` | Pydantic 2.12.0 | project core 3.10 |
-| `mcp` | MCP 1.30.0 `<2`, PyJWT 2.15.0 `<3` | 3.10 |
-| `test` / `dev` | pytest 9.0.3, pytest-asyncio 1.3.0; other listed tools | 3.10 |
-| `all` | retained runtime extras above | 3.10 |
+| `kafka` | kafka-python 2.3.2 and 3.0.13, `<4`. The envelope does not import the client | project core 3.11 |
+| `fastapi` | FastAPI 0.133.0, Starlette 1.3.1, HTTPX 0.27.1. Current FastAPI 0.165.1 and Starlette 1.10.0 require 3.11 | 3.11 |
+| `pydantic` | Pydantic 2.12.0 | project core 3.11 |
+| `mcp` | MCP 1.30.0 `<2`, PyJWT 2.15.0 `<3` | 3.10 (SDK); project requires 3.11 |
+| `mcp-v2` | MCP 2.3.0 `<3`, PyJWT 2.15.0 `<3`. Not part of `dev` or `all` | 3.10 (SDK); project requires 3.11 |
+| `test` / `dev` | pytest 9.0.3, pytest-asyncio 1.3.0; other listed tools. `dev` installs the v1 MCP extra | project core 3.11 |
+| `all` | retained runtime extras above, including `mcp` and excluding `mcp-v2` | project core 3.11 |
 
-Earlier FastAPI floors constrain Starlette below its patched branch; earlier JWT and Kafka floors also admit known advisories. The new floors retain compatible APIs and are qualified with real local HTTP/auth and envelope contracts. MCP remains the declared SDK v1 integration, not a claim of 2026-07-28 protocol conformance.
+Earlier FastAPI floors constrain Starlette below its patched branch; earlier JWT and Kafka floors also admit known advisories. The new floors retain compatible APIs and are qualified with real local HTTP/auth and envelope contracts. The `mcp` extra is the SDK v1 integration. The `mcp-v2` extra is the separately tested 2026-07-28 adapter. Do not install both extras in one environment.
 
 ---
 
@@ -337,10 +338,12 @@ for event_id, payload in store.pending():
 store.consume(event_id, payload, effect)
 ```
 
-Install `pip install 'integration-automation-patterns[mcp]>=0.46.0'` for the real MCP SDK
-resource-server integration. The SDK v1 line is explicitly bounded (`>=1.30,<2`);
-this is not a v2 compatibility claim. Validated locally with MCP 1.30.0, PyJWT
-2.14.0 and Pydantic 2.13.5. Core users need no MCP dependencies.
+Install `pip install 'integration-automation-patterns[mcp]>=0.46.0'` for the MCP SDK
+v1 resource server (`mcp>=1.30,<2`). Install
+`pip install 'integration-automation-patterns[mcp-v2]'` for the SDK v2 adapter
+(`MCPServer`, `mcp>=2.3,<3`). The two extras cannot be installed together:
+SDK v2 removes `mcp.server.fastmcp`. Validated locally with MCP 1.30.0 and MCP
+2.3.0. Core users need no MCP dependencies.
 
 ```python
 from integration_automation_patterns.mcp_server import JWTVerifier, create_mcp_server
@@ -358,10 +361,18 @@ server = create_mcp_server(
 app = server.streamable_http_app()  # serve with app lifespan and HTTPS termination
 ```
 
-The adapter targets MCP SDK v1 (`>=1.30,<2`). Automated major-version updates
-are excluded because v2 removes v1 imports used by this adapter; v1 updates
-remain enabled. A v2 migration must port the adapter and pass the HTTP auth,
-strict-schema, replay and audit tests before widening the dependency range.
+Import `JWTVerifier` and `create_mcp_server` from
+`integration_automation_patterns.mcp_server_v2` when using the `mcp-v2` extra.
+The constructor arguments match the v1 example. `streamable_http_app()` is
+already bound to stateless JSON responses and the resource path. Retries are
+deduplicated on the authenticated subject and the tool's `request_id`, not on
+the JSON-RPC id. A lost response stream is re-issued by the client with a new
+id; sending the same `request_id` and payload returns `created: false`.
+`inputResponses` on a multi-round-trip retry is not part of the stored payload.
+
+The v1 extra stays on MCP SDK v1 (`>=1.30,<2`). Automated major-version updates
+stay ignored so Dependabot cannot widen that extra into v2. v1 updates remain
+enabled. The v2 adapter is the tested migration; it is a separate extra.
 
 The audience URL also configures the HTTP endpoint path (including nested paths).
 Its HTTPS origin configures browser-origin validation; credentials, query strings

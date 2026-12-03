@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from integration_automation_patterns.azure_servicebus_envelope import AzureServiceBusEnvelope
 from integration_automation_patterns.gcp_pubsub_envelope import GCPPubSubEnvelope
@@ -227,7 +227,7 @@ class TestAzureServiceBusEnvelopeCreate:
         assert env.correlation_id == "corr-abc"
 
     def test_create_with_scheduled_enqueue(self) -> None:
-        future = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
+        future = datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC)
         env = AzureServiceBusEnvelope.create(
             event_type="X",
             source_system="s",

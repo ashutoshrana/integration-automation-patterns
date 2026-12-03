@@ -6,14 +6,24 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [0.46.0] — Unreleased
+## [Unreleased]
+
+- Require Python 3.11. Python 3.10 reached end of life on 1 Oct 2026, and current FastAPI and Starlette releases require 3.11.
+- Add an MCP SDK v2 adapter (`mcp-v2` extra) using `MCPServer`. Keep the v1 adapter on `mcp>=1.30,<2`; SDK v2 removes `mcp.server.fastmcp`.
+- Deduplicate MCP tool retries on a caller idempotency key committed in the SQLite outbox. A new JSON-RPC id or `inputResponses` does not create a second row. Publication markers stay on the replay store and use the same canonical key.
+- Carry optional W3C `traceparent`, `tracestate`, and `baggage` on event envelopes, webhook requests, broker headers, and MCP `_meta`.
+- Qualify `kafka-python` 2.3.2 and 3.0.13 against the Kafka envelope's producer record and cap the extra below 4. The library does not import a Kafka client.
+- Mark the RabbitMQ, SQS/SNS, Azure Service Bus, and Google Pub/Sub envelopes as implemented. Record 0.45.0 and 0.46.0 as released on 2026-11-02.
+- Pin `actions/checkout` to v7.0.1. The governed-service demo workflow uses the same checkout pin and the setup-python pin already used by CI.
+
+## [0.46.0] — 2026-11-02
 
 - Raise optional Kafka, JWT, FastAPI/Starlette and HTTPX security floors; require patched test tooling. Keep the MCP v1 adapter boundary explicit; the current stateless protocol requires a separate migration.
 - Propagate individual publisher cancellation instead of returning an unaccounted clean replay summary; preserve outer cancellation, retryable acknowledgments and durable claim rollback.
 - Keep at-least-once delivery across remote publication and local marker commit; consumers still own idempotent external effects.
 - Recommend a maintained Python 3.11+ production runtime while retaining legacy Python 3.10 core compatibility.
 
-## [0.45.0] — Unreleased
+## [0.45.0] — 2026-11-02
 
 - Add opt-in `SQLiteReplayStore` for replay markers shared across independent runners and retained across restarts; the default remains in memory.
 - Serialize publication claims and retain successful publication before retrying a failed outbox acknowledgment; preserve legacy marker recognition.

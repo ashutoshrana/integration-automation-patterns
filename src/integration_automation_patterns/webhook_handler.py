@@ -32,8 +32,12 @@ import hashlib
 import hmac
 import json
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
+
+from .event_envelope import EventEnvelope
+from .trace_context import trace_fields_from
 
 
 class WebhookSignatureError(ValueError):
@@ -55,6 +59,9 @@ class WebhookEvent:
         payload: Full parsed payload dict.
         received_at: Unix timestamp when ``parse()`` was called.
         raw: Original raw bytes of the request body.
+        traceparent: W3C traceparent copied from the request headers, when valid.
+        tracestate: W3C tracestate copied with ``traceparent``.
+        baggage: W3C baggage copied with ``traceparent``.
     """
 
     event_id: str
@@ -62,6 +69,21 @@ class WebhookEvent:
     payload: dict[str, Any]
     received_at: float = field(default_factory=time.time)
     raw: bytes = field(default=b"", repr=False)
+    traceparent: str = ""
+    tracestate: str = ""
+    baggage: str = ""
+
+    def to_envelope(self, source_system: str) -> EventEnvelope:
+        """Build an event envelope that keeps this webhook's trace."""
+        return EventEnvelope(
+            event_id=self.event_id,
+            event_type=self.event_type,
+            source_system=source_system,
+            payload=self.payload,
+            traceparent=self.traceparent,
+            tracestate=self.tracestate,
+            baggage=self.baggage,
+        )
 
 
 @dataclass
@@ -88,7 +110,13 @@ class WebhookHandler:
     id_field: str = "id"
     type_field: str = "type"
 
-    def parse(self, payload: bytes, signature_header: str) -> WebhookEvent:
+    def parse(
+        self,
+        payload: bytes,
+        signature_header: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+    ) -> WebhookEvent:
         """
         Verify signature and parse a webhook payload.
 
@@ -125,11 +153,15 @@ class WebhookHandler:
                         "This may be a replay attack."
                     )
 
+        traceparent, tracestate, baggage = trace_fields_from(headers)
         return WebhookEvent(
             event_id=str(data.get(self.id_field, "")),
             event_type=str(data.get(self.type_field, "unknown")),
             payload=data,
             raw=payload,
+            traceparent=traceparent,
+            tracestate=tracestate,
+            baggage=baggage,
         )
 
     def _compute_hmac(self, payload: bytes) -> str:

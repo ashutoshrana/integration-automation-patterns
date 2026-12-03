@@ -22,9 +22,13 @@ Design goals:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
+
+from .trace_context import TraceContext
+
+__all__ = ["DeliveryStatus", "EventEnvelope", "RetryPolicy", "TraceContext"]
 
 
 class DeliveryStatus(Enum):
@@ -132,6 +136,9 @@ class EventEnvelope:
         retry_policy: Retry behavior for failed delivery attempts.
         tags: Arbitrary key-value metadata for routing, filtering, or
             observability. Not used in business logic.
+        traceparent: Optional W3C traceparent shared with webhook, broker, and MCP paths.
+        tracestate: Optional W3C tracestate companion to ``traceparent``.
+        baggage: Optional W3C baggage companion to ``traceparent``.
     """
 
     event_id: str
@@ -140,11 +147,31 @@ class EventEnvelope:
     payload: dict[str, Any]
     correlation_id: str = ""
     schema_version: str = "1.0"
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     status: DeliveryStatus = DeliveryStatus.PENDING
     attempt_count: int = 0
     retry_policy: RetryPolicy = field(default_factory=RetryPolicy)
     tags: dict[str, str] = field(default_factory=dict)
+    traceparent: str = ""
+    tracestate: str = ""
+    baggage: str = ""
+
+    def set_trace(self, trace: TraceContext | None) -> None:
+        """Attach or clear the W3C trace carried with this event."""
+        if trace is None:
+            self.traceparent = ""
+            self.tracestate = ""
+            self.baggage = ""
+            return
+        self.traceparent = trace.traceparent
+        self.tracestate = trace.tracestate
+        self.baggage = trace.baggage
+
+    def get_trace(self) -> TraceContext | None:
+        """Return the attached trace, or None when this event has no traceparent."""
+        if not self.traceparent:
+            return None
+        return TraceContext(traceparent=self.traceparent, tracestate=self.tracestate, baggage=self.baggage)
 
     def mark_dispatched(self) -> None:
         """Record that this event has been sent to the broker or downstream system."""
@@ -205,5 +232,5 @@ class EventEnvelope:
             f"attempts={self.attempt_count} "
             f"correlation={self.correlation_id or 'none'} "
             f"schema={self.schema_version} "
-            f"created={self.created_at.isoformat()}"
+            f"created={self.created_at.isoformat()}" + (f" traceparent={self.traceparent}" if self.traceparent else "")
         )

@@ -7,7 +7,7 @@ name = "integration-automation-patterns"
 version = "0.46.0"
 description = "Reference patterns for reliable enterprise integration, workflow automation, and system-of-record synchronization."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [
   { name = "Ashutosh Rana" }
@@ -35,9 +35,10 @@ classifiers = [
   "Intended Audience :: Financial and Insurance Industry",
   "Intended Audience :: Healthcare Industry",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Software Development :: Libraries :: Python Modules",
   "Topic :: System :: Distributed Computing",
   "Topic :: Office/Business",
@@ -54,10 +55,13 @@ Changelog = "https://github.com/ashutoshrana/integration-automation-patterns/blo
 test = ["pytest>=9.0.3", "pytest-cov>=4.0", "pytest-asyncio>=1.3.0"]
 lint = ["ruff>=0.4.0"]
 typecheck = ["mypy>=1.0"]
-kafka = ["kafka-python>=2.3.2"]
+kafka = ["kafka-python>=2.3.2,<4"]
 fastapi = ["fastapi>=0.133.0", "starlette>=1.3.1", "httpx>=0.27.1"]
 pydantic = ["pydantic>=2.12.0"]
+# v1 adapter. Dependabot ignores mcp major updates; do not widen this extra to v2.
 mcp = ["mcp>=1.30,<2", "PyJWT[crypto]>=2.15.0,<3"]
+# Separate extra. SDK v2 removes mcp.server.fastmcp, so it cannot share the v1 extra.
+mcp-v2 = ["mcp>=2.3,<3", "PyJWT[crypto]>=2.15.0,<3"]
 all = ["integration-automation-patterns[kafka,fastapi,pydantic,mcp]"]
 dev = [
   "integration-automation-patterns[test,lint,typecheck,fastapi,mcp]",
@@ -79,12 +83,22 @@ asyncio_mode = "auto"
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 strict = true
 ignore_missing_imports = true
+
+# Each adapter imports the SDK module the other major removed.
+# These overrides keep `mypy src` usable with either extra installed.
+[[tool.mypy.overrides]]
+module = "integration_automation_patterns.mcp_server_v2"
+disable_error_code = ["misc"]
+
+[[tool.mypy.overrides]]
+module = "integration_automation_patterns.mcp_server"
+disable_error_code = ["misc", "attr-defined"]

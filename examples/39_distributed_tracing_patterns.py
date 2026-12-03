@@ -6,6 +6,10 @@ using only the standard library (``dataclasses``, ``threading``, ``time``,
 ``uuid``, ``collections``, ``typing``).  No external dependencies are required —
 no opentelemetry, no jaeger, no zipkin.
 
+``EventEnvelope`` in this package carries the same W3C ``traceparent``,
+``tracestate``, and ``baggage`` fields for webhook, broker, and MCP paths.
+This example remains a standalone teaching implementation.
+
     Pattern 1 — TraceContext:
                 W3C traceparent-compatible context propagation carrier.  A
                 ``TraceContext`` holds the identifiers required by the W3C

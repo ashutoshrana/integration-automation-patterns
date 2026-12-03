@@ -1,6 +1,6 @@
 """Tests for integration_automation_patterns.sync_boundary."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from integration_automation_patterns.sync_boundary import (
     RecordAuthority,
@@ -12,7 +12,7 @@ from integration_automation_patterns.sync_boundary import (
 def _dt(offset_seconds: int = 0) -> datetime:
     from datetime import timedelta
 
-    return datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=offset_seconds)
+    return datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=offset_seconds)
 
 
 def _boundary(**kwargs):

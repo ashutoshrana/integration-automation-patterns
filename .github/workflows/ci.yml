@@ -17,11 +17,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.10 is legacy compatibility; 3.14 exercises the maintained core runtime.
-        python-version: ["3.10", "3.11", "3.12", "3.14"]
+        # 3.11 is the minimum supported runtime. 3.14 exercises the newest tested runtime.
+        python-version: ["3.11", "3.12", "3.14"]
 
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -54,7 +54,7 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -75,7 +75,7 @@ jobs:
     name: Type Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -95,7 +95,7 @@ jobs:
     name: Build Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -128,3 +128,55 @@ jobs:
           python -m venv "$RUNNER_TEMP/release-wheel"
           "$RUNNER_TEMP/release-wheel/bin/python" -m pip install --no-deps dist/*.whl
           python scripts/check_release.py --tag "v$RELEASE_VERSION" --dist dist --installed-python "$RUNNER_TEMP/release-wheel/bin/python"
+
+  mcp-v2:
+    name: MCP SDK v2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install the v2 extra without the v1 mcp extra
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[test,fastapi,pydantic]" "mcp>=2.3,<3" "PyJWT[crypto]>=2.15.0,<3"
+
+      - name: Confirm the v1 import path is gone
+        run: |
+          if python -c "import mcp.server.fastmcp"; then
+            echo "mcp.server.fastmcp should be absent on SDK v2"
+            exit 1
+          fi
+          python -c "from mcp.server.mcpserver import MCPServer"
+
+      - name: Run the suite against SDK v2
+        run: pytest tests/ -q --tb=short
+
+  kafka-client:
+    name: kafka-python ${{ matrix.kafka-python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kafka-python: ["2.3.2", "3.0.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install the qualified kafka-python release
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[test]" "kafka-python==${{ matrix.kafka-python }}"
+
+      - name: Check the producer-record contract
+        run: pytest tests/test_kafka_client_contract.py -q --tb=short
