@@ -43,8 +43,10 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
+from .trace_context import TraceContext, copy_with_trace, trace_body_fields, trace_fields_from
 
 
 @dataclass
@@ -77,12 +79,19 @@ class SQSEventEnvelope:
     payload: dict[str, Any]
     queue_url: str
     schema_version: str = "1.0"
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     message_group_id: str | None = None
     message_deduplication_id: str | None = None
     receipt_handle: str | None = None
     approximate_receive_count: int = 0
     dead_letter_reason: str | None = None
+    traceparent: str = ""
+    tracestate: str = ""
+    baggage: str = ""
+
+    def with_trace(self, trace: TraceContext | None) -> SQSEventEnvelope:
+        """Return a copy carrying ``trace`` on the SQS message attributes and body."""
+        return copy_with_trace(self, trace)
 
     @classmethod
     def create(
@@ -150,6 +159,7 @@ class SQSEventEnvelope:
 
         attrs = message.get("Attributes", {})
         receive_count = int(attrs.get("ApproximateReceiveCount", 0))
+        traceparent, tracestate, baggage = trace_fields_from(_sqs_message_attributes(message), body)
 
         return cls(
             event_id=body.get("event_id", str(uuid.uuid4())),
@@ -161,11 +171,14 @@ class SQSEventEnvelope:
             created_at=(
                 datetime.fromisoformat(body["created_at"].replace("Z", "+00:00"))
                 if "created_at" in body
-                else datetime.now(timezone.utc)
+                else datetime.now(UTC)
             ),
             message_group_id=message.get("Attributes", {}).get("MessageGroupId"),
             receipt_handle=message.get("ReceiptHandle"),
             approximate_receive_count=receive_count,
+            traceparent=traceparent,
+            tracestate=tracestate,
+            baggage=baggage,
         )
 
     def to_send_params(self) -> dict[str, Any]:
@@ -185,15 +198,19 @@ class SQSEventEnvelope:
             "schema_version": self.schema_version,
             "created_at": self.created_at.isoformat(),
         }
+        body.update(trace_body_fields(self.traceparent, self.tracestate, self.baggage))
+        attributes = {
+            "EventType": {"DataType": "String", "StringValue": self.event_type},
+            "SourceSystem": {"DataType": "String", "StringValue": self.source_system},
+            "SchemaVersion": {"DataType": "String", "StringValue": self.schema_version},
+            "EventId": {"DataType": "String", "StringValue": self.event_id},
+        }
+        for key, value in trace_body_fields(self.traceparent, self.tracestate, self.baggage).items():
+            attributes[key] = {"DataType": "String", "StringValue": value}
         params: dict[str, Any] = {
             "QueueUrl": self.queue_url,
             "MessageBody": json.dumps(body, ensure_ascii=False),
-            "MessageAttributes": {
-                "EventType": {"DataType": "String", "StringValue": self.event_type},
-                "SourceSystem": {"DataType": "String", "StringValue": self.source_system},
-                "SchemaVersion": {"DataType": "String", "StringValue": self.schema_version},
-                "EventId": {"DataType": "String", "StringValue": self.event_id},
-            },
+            "MessageAttributes": attributes,
         }
         if self.message_group_id is not None:
             params["MessageGroupId"] = self.message_group_id
@@ -218,3 +235,16 @@ class SQSEventEnvelope:
     def is_fifo(self) -> bool:
         """Return ``True`` if this envelope targets a FIFO queue."""
         return self.message_group_id is not None
+
+
+def _sqs_message_attributes(message: dict[str, Any]) -> dict[str, str]:
+    raw = message.get("MessageAttributes") or {}
+    attributes: dict[str, str] = {}
+    if not isinstance(raw, dict):
+        return attributes
+    for key, value in raw.items():
+        if isinstance(value, dict) and isinstance(value.get("StringValue"), str):
+            attributes[str(key)] = value["StringValue"]
+        elif isinstance(value, str):
+            attributes[str(key)] = value
+    return attributes

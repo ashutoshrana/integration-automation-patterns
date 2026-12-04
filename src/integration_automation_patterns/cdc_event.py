@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
@@ -85,7 +85,7 @@ class CDCEvent:
     before: dict[str, Any] | None = None
     after: dict[str, Any] | None = None
     event_id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    captured_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    captured_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     transaction_id: str | None = None
 
     @classmethod
@@ -129,9 +129,7 @@ class CDCEvent:
         )
 
         ts_ms = src.get("ts_ms")
-        captured_at = (
-            datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc) if ts_ms is not None else datetime.now(timezone.utc)
-        )
+        captured_at = datetime.fromtimestamp(ts_ms / 1000.0, tz=UTC) if ts_ms is not None else datetime.now(UTC)
 
         return cls(
             operation=operation,

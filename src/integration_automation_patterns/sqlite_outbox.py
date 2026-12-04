@@ -6,10 +6,12 @@ side effects cannot be made atomic by this database transaction.
 
 import json
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+
+from .trace_context import TraceContext
 
 
 class SQLiteOutbox:
@@ -22,6 +24,8 @@ class SQLiteOutbox:
                 "CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, payload TEXT NOT NULL, "
                 "published INTEGER NOT NULL DEFAULT 0);"
                 "CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, payload TEXT NOT NULL);"
+                "CREATE TABLE IF NOT EXISTS event_trace ("
+                "id TEXT PRIMARY KEY, traceparent TEXT NOT NULL, tracestate TEXT NOT NULL, baggage TEXT NOT NULL);"
             )
 
     @contextmanager
@@ -38,10 +42,13 @@ class SQLiteOutbox:
         event_id: str,
         payload: dict[str, Any],
         business_write: Callable[[sqlite3.Connection], None] | None = None,
+        *,
+        trace: Mapping[str, str] | None = None,
     ) -> bool:
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
         if not event_id:
             raise ValueError("event_id is required")
+        trace_row = _trace_row(trace)
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute("SELECT payload FROM outbox WHERE id=?", (event_id,)).fetchone()
@@ -50,9 +57,25 @@ class SQLiteOutbox:
                     raise ValueError("event_id reused with different payload")
                 return False
             db.execute("INSERT INTO outbox(id,payload) VALUES (?,?)", (event_id, encoded))
+            if trace_row is not None:
+                db.execute(
+                    "INSERT INTO event_trace(id,traceparent,tracestate,baggage) VALUES (?,?,?,?)",
+                    (event_id, *trace_row),
+                )
             if business_write:
                 business_write(db)
         return True
+
+    def trace_for(self, event_id: str) -> TraceContext | None:
+        """Return the trace stored with the first commit of ``event_id``, if any."""
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT traceparent, tracestate, baggage FROM event_trace WHERE id=?",
+                (event_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return TraceContext(traceparent=row[0], tracestate=row[1], baggage=row[2])
 
     def pending(self) -> list[tuple[str, dict[str, Any]]]:
         with self.connect() as db:
@@ -85,3 +108,17 @@ class SQLiteOutbox:
             db.execute("INSERT INTO inbox VALUES (?,?)", (event_id, encoded))
             effect(db, payload)
         return True
+
+
+def _trace_row(trace: Mapping[str, str] | None) -> tuple[str, str, str] | None:
+    if not trace:
+        return None
+    parent = trace.get("traceparent", "")
+    if not parent:
+        return None
+    parsed = TraceContext(
+        traceparent=parent,
+        tracestate=trace.get("tracestate", ""),
+        baggage=trace.get("baggage", ""),
+    )
+    return parsed.traceparent, parsed.tracestate, parsed.baggage

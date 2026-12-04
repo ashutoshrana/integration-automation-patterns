@@ -12,7 +12,7 @@ With the five repositories checked out as siblings at the revisions below, run t
 python3 -m venv .venv-demo && .venv-demo/bin/python -m pip install -e '.[test]' -e ../enterprise-rag-patterns -e ../regulated-ai-governance -e ../confidence-escalation -e ../voice-ai-governance opentelemetry-sdk==1.45.1 opentelemetry-api==1.45.1 && .venv-demo/bin/python examples/governed_service_demo.py
 ```
 
-Dependency installation requires network access; the demo itself uses only local files and processes. Python 3.10+ is required by the integration library. Tested locally on Python 3.14.4; the dedicated CI job uses Python 3.12. To repeat after installation, run only `.venv-demo/bin/python examples/governed_service_demo.py`.
+Dependency installation requires network access; the demo itself uses only local files and processes. Python 3.11+ is required by the integration library. Tested locally on Python 3.14.4; the dedicated CI job uses Python 3.12. To repeat after installation, run only `.venv-demo/bin/python examples/governed_service_demo.py`.
 
 The command creates a fresh temporary directory and prints its path and JSON metrics. An optional `--directory /absolute/new-directory` keeps the artifacts in a chosen location. Use a fresh directory; existing workflow tables are not overwritten. Run `.venv-demo/bin/python -m pytest tests/test_governed_service_demo.py -q` for the regression check.
 

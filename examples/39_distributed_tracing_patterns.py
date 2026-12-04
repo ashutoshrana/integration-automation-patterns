@@ -6,6 +6,10 @@ using only the standard library (``dataclasses``, ``threading``, ``time``,
 ``uuid``, ``collections``, ``typing``).  No external dependencies are required —
 no opentelemetry, no jaeger, no zipkin.
 
+``EventEnvelope`` in this package carries the same W3C ``traceparent``,
+``tracestate``, and ``baggage`` fields for webhook, broker, and MCP paths.
+This example remains a standalone teaching implementation.
+
     Pattern 1 — TraceContext:
                 W3C traceparent-compatible context propagation carrier.  A
                 ``TraceContext`` holds the identifiers required by the W3C
@@ -195,6 +199,20 @@ class TraceContext:
             parent_span_id=self.span_id,
             sampling_flag=self.sampling_flag,
         )
+
+    def to_event_envelope(self, event_id: str, event_type: str, source_system: str, payload: dict) -> object:
+        """Copy this span onto an ``EventEnvelope`` using the library trace carrier."""
+        from integration_automation_patterns import EventEnvelope
+        from integration_automation_patterns import TraceContext as LibraryTrace
+
+        envelope = EventEnvelope(
+            event_id=event_id,
+            event_type=event_type,
+            source_system=source_system,
+            payload=payload,
+        )
+        envelope.set_trace(LibraryTrace(traceparent=self.to_traceparent()))
+        return envelope
 
 
 # ---------------------------------------------------------------------------

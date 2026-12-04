@@ -37,7 +37,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -63,7 +63,7 @@ class OutboxRecord:
     event_type: str
     payload: dict[str, Any]
     record_id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     published_at: datetime | None = None
     attempt_count: int = 0
     last_error: str | None = None

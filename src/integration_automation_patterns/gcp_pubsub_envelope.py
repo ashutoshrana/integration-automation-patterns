@@ -42,8 +42,10 @@ import base64
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
+from .trace_context import TraceContext, copy_with_trace, trace_body_fields, trace_fields_from
 
 
 @dataclass
@@ -75,12 +77,19 @@ class GCPPubSubEnvelope:
     payload: dict[str, Any]
     topic: str
     schema_version: str = "1.0"
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     ordering_key: str | None = None
     publish_time: datetime | None = None
     delivery_attempt: int = 0
     ack_id: str | None = None
     message_id: str | None = None
+    traceparent: str = ""
+    tracestate: str = ""
+    baggage: str = ""
+
+    def with_trace(self, trace: TraceContext | None) -> GCPPubSubEnvelope:
+        """Return a copy carrying ``trace`` on Pub/Sub attributes and the body."""
+        return copy_with_trace(self, trace)
 
     @classmethod
     def create(
@@ -149,6 +158,7 @@ class GCPPubSubEnvelope:
 
         body_str = data_bytes.decode("utf-8")
         data: dict[str, Any] = json.loads(body_str)
+        traceparent, tracestate, baggage = trace_fields_from(attributes, data)
 
         publish_time: datetime | None = None
         if publish_time_raw is not None:
@@ -167,12 +177,15 @@ class GCPPubSubEnvelope:
             created_at=(
                 datetime.fromisoformat(data["created_at"].replace("Z", "+00:00"))
                 if "created_at" in data
-                else datetime.now(timezone.utc)
+                else datetime.now(UTC)
             ),
             ordering_key=ordering_key or None,
             publish_time=publish_time,
             delivery_attempt=delivery_attempt,
             message_id=message_id,
+            traceparent=traceparent,
+            tracestate=tracestate,
+            baggage=baggage,
         )
 
     @classmethod
@@ -219,6 +232,7 @@ class GCPPubSubEnvelope:
             "schema_version": self.schema_version,
             "created_at": self.created_at.isoformat(),
         }
+        body.update(trace_body_fields(self.traceparent, self.tracestate, self.baggage))
         return json.dumps(body, ensure_ascii=False).encode("utf-8")
 
     def to_publish_attributes(self) -> dict[str, str]:
@@ -237,6 +251,7 @@ class GCPPubSubEnvelope:
             "schema_version": self.schema_version,
             "event_id": self.event_id,
         }
+        attrs.update(trace_body_fields(self.traceparent, self.tracestate, self.baggage))
         return attrs
 
     def is_ordered(self) -> bool:

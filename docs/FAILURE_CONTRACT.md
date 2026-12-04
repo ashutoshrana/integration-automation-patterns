@@ -89,9 +89,9 @@ The output also records Python, SQLite, operating system, actual SQLite journal 
 synchronous settings, database size, worker count, and workload size. Keep these
 with any quoted results. The helper's connection timeout is currently 30 seconds;
 the lock experiment confirms contention using a separate zero-timeout probe
-while the parent still holds its transaction. Python 3.11+ records SQLite error
-codes and names; Python 3.10 lacks those exception attributes, so the output
-explicitly identifies the exact SQLite lock exception message as its evidence.
+while the parent still holds its transaction. Python 3.11 and newer record SQLite
+error codes and names. The helper still accepts the exact lock exception message
+when those attributes are absent.
 An unrelated OperationalError fails the experiment. It then measures successful helper
 consumption after release, not exhaustion of the helper timeout
 or recovery from arbitrary disk errors.

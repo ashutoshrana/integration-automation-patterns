@@ -5,8 +5,9 @@ __version__ = "0.46.0"
 from .azure_servicebus_envelope import AzureServiceBusEnvelope
 from .cdc_event import CDCEvent, CDCOperation, CDCSourceMetadata
 from .circuit_breaker import CircuitBreaker, CircuitOpenError, CircuitState
-from .event_envelope import DeliveryStatus, EventEnvelope, RetryPolicy
+from .event_envelope import DeliveryStatus, EventEnvelope, RetryPolicy, TraceContext
 from .gcp_pubsub_envelope import GCPPubSubEnvelope
+from .kafka_clients import aiokafka_send_kwargs, confluent_produce_kwargs
 from .kafka_envelope import KafkaEventEnvelope
 from .outbox import AsyncOutboxProcessor, OutboxProcessor, OutboxRecord
 from .rabbitmq_envelope import RabbitMQEnvelope
@@ -15,6 +16,7 @@ from .saga import SagaOrchestrator, SagaResult, SagaStep
 from .sqlite_outbox import SQLiteOutbox
 from .sqs_envelope import SQSEventEnvelope
 from .sync_boundary import RecordAuthority, SyncBoundary, SyncConflict
+from .twilio_signature import TwilioRequestValidator
 from .webhook_handler import WebhookEvent, WebhookHandler, WebhookReplayError, WebhookSignatureError
 
 # Alias: OutboxPublisher is the primary outbox dispatch interface
@@ -28,8 +30,11 @@ __all__ = [
     "DeliveryStatus",
     "EventEnvelope",
     "RetryPolicy",
+    "TraceContext",
     # Broker-specific envelopes
     "KafkaEventEnvelope",
+    "aiokafka_send_kwargs",
+    "confluent_produce_kwargs",
     "SQSEventEnvelope",
     "AzureServiceBusEnvelope",
     "GCPPubSubEnvelope",
@@ -60,6 +65,7 @@ __all__ = [
     "SlidingWindowRateLimiter",
     "RateLimitExceeded",
     # Webhook handling
+    "TwilioRequestValidator",
     "WebhookHandler",
     "WebhookEvent",
     "WebhookSignatureError",

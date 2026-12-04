@@ -366,7 +366,7 @@ def benchmark(directory, engine, events, workers, timeout):
 
 
 def contention_evidence(exc):
-    # sqlite_errorcode/name were added in Python 3.11; keep the 3.10 evidence explicit.
+    # sqlite_errorcode/name are present on the supported 3.11+ runtimes; keep the message fallback.
     code = getattr(exc, "sqlite_errorcode", None)
     message = str(exc)
     confirmed = code in (5, 6) if code is not None else message in ("database is locked", "database table is locked")

@@ -4,6 +4,8 @@ import time
 import httpx
 import jwt
 import pytest
+
+pytest.importorskip("mcp.server.fastmcp")
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -106,7 +108,7 @@ async def test_audit_acknowledgment_enforces_commit_boundary(tmp_path, monkeypat
     from mcp.server.auth.provider import AccessToken
     from mcp.server.fastmcp.exceptions import ToolError
 
-    import integration_automation_patterns.mcp_server as module
+    import integration_automation_patterns.mcp_support as module
 
     verifier = JWTVerifier(
         "unused for verified-token callback test",

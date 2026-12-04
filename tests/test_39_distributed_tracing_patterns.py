@@ -883,3 +883,9 @@ class TestEndToEnd:
             tracer.start_span("should-not-exist")
 
         assert tracer.get_span_count() == 0
+
+    def test_span_becomes_library_event_envelope(self, mod):
+        context = mod.TraceContext(trace_id="c" * 32, span_id="d" * 16, sampling_flag=True)
+        envelope = context.to_event_envelope("evt-39", "span.finished", "worker", {"ok": True})
+        assert envelope.get_trace().traceparent == context.to_traceparent()
+        assert envelope.payload == {"ok": True}

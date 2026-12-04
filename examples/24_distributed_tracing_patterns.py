@@ -5,7 +5,11 @@ sampling traces, and exporting telemetry data.
 
 Demonstrates seven complementary patterns that together implement a production-
 grade distributed tracing pipeline compatible with the OpenTelemetry (OTel)
-specification and the W3C Trace Context recommendation:
+specification and the W3C Trace Context recommendation.
+
+The library carrier for the same headers is ``EventEnvelope`` (``traceparent``,
+``tracestate``, ``baggage``), shared with webhooks, broker envelopes, and MCP
+``_meta``. This example stays a standalone teaching implementation:
 
     Pattern 1 — TraceContext (W3C Trace Context propagation):
                 Carries the four fields mandated by the W3C Trace Context Level-1
@@ -265,6 +269,26 @@ class TraceContext:
     def is_sampled(self) -> bool:
         """Return True if the sampled bit (0x01) is set in trace_flags."""
         return bool(self.trace_flags & 0x01)
+
+    def to_event_envelope(self, event_id: str, event_type: str, source_system: str, payload: dict) -> object:
+        """Copy this span onto an ``EventEnvelope`` using the library trace carrier.
+
+        The example keeps its own span model. The envelope is the object the
+        webhook, broker, and MCP paths share.
+        """
+        from integration_automation_patterns import EventEnvelope
+        from integration_automation_patterns import TraceContext as LibraryTrace
+
+        envelope = EventEnvelope(
+            event_id=event_id,
+            event_type=event_type,
+            source_system=source_system,
+            payload=payload,
+        )
+        envelope.set_trace(
+            LibraryTrace(traceparent=self.to_traceparent(), tracestate=self.trace_state)
+        )
+        return envelope
 
 
 # ---------------------------------------------------------------------------

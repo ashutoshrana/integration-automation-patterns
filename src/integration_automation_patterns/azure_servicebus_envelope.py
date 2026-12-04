@@ -42,8 +42,10 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
+from .trace_context import TraceContext, copy_with_trace, trace_body_fields, trace_fields_from
 
 
 @dataclass
@@ -76,7 +78,7 @@ class AzureServiceBusEnvelope:
     payload: dict[str, Any]
     queue_or_topic: str
     schema_version: str = "1.0"
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     session_id: str | None = None
     correlation_id: str | None = None
     enqueue_time_utc: datetime | None = None
@@ -84,6 +86,13 @@ class AzureServiceBusEnvelope:
     lock_token: str | None = None
     dead_letter_reason: str | None = None
     dead_letter_error_description: str | None = None
+    traceparent: str = ""
+    tracestate: str = ""
+    baggage: str = ""
+
+    def with_trace(self, trace: TraceContext | None) -> AzureServiceBusEnvelope:
+        """Return a copy carrying ``trace`` on application properties and the body."""
+        return copy_with_trace(self, trace)
 
     @classmethod
     def create(
@@ -160,6 +169,15 @@ class AzureServiceBusEnvelope:
 
         body_str = raw_body.decode("utf-8") if isinstance(raw_body, bytes) else raw_body
         data: dict[str, Any] = json.loads(body_str)
+        properties = (
+            message.get("application_properties")
+            if isinstance(message, dict)
+            else getattr(message, "application_properties", None)
+        )
+        traceparent, tracestate, baggage = trace_fields_from(
+            {str(key): value for key, value in dict(properties or {}).items() if isinstance(value, str)},
+            data,
+        )
 
         return cls(
             event_id=data.get("event_id", str(uuid.uuid4())),
@@ -171,12 +189,15 @@ class AzureServiceBusEnvelope:
             created_at=(
                 datetime.fromisoformat(data["created_at"].replace("Z", "+00:00"))
                 if "created_at" in data
-                else datetime.now(timezone.utc)
+                else datetime.now(UTC)
             ),
             session_id=session_id,
             correlation_id=correlation_id,
             delivery_count=delivery_count,
             lock_token=lock_token,
+            traceparent=traceparent,
+            tracestate=tracestate,
+            baggage=baggage,
         )
 
     def to_service_bus_message(self) -> dict[str, Any]:
@@ -200,6 +221,7 @@ class AzureServiceBusEnvelope:
             "schema_version": self.schema_version,
             "created_at": self.created_at.isoformat(),
         }
+        body.update(trace_body_fields(self.traceparent, self.tracestate, self.baggage))
         params: dict[str, Any] = {
             "body": json.dumps(body, ensure_ascii=False),
             "message_id": self.event_id,
@@ -208,6 +230,7 @@ class AzureServiceBusEnvelope:
                 "EventType": self.event_type,
                 "SourceSystem": self.source_system,
                 "SchemaVersion": self.schema_version,
+                **trace_body_fields(self.traceparent, self.tracestate, self.baggage),
             },
         }
         if self.session_id is not None:

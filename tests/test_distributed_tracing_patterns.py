@@ -13,6 +13,7 @@ import os
 import sys
 import time
 import types
+from datetime import UTC
 
 import pytest
 
@@ -108,7 +109,7 @@ class TestTraceContext:
 
 class TestSpan:
     def _make_span(self, m) -> object:
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         ctx = m.TraceContext.new_root()
         return m.Span(
@@ -116,7 +117,7 @@ class TestSpan:
             trace_context=ctx,
             operation_name="test_op",
             service_name="test-svc",
-            start_time=datetime.now(timezone.utc),
+            start_time=datetime.now(UTC),
         )
 
     # 10 — finish sets end_time
@@ -333,7 +334,7 @@ class TestTracerProvider:
 
 class TestInMemorySpanExporter:
     def _make_finished_span(self, m):
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         ctx = m.TraceContext.new_root()
         span = m.Span(
@@ -341,7 +342,7 @@ class TestInMemorySpanExporter:
             trace_context=ctx,
             operation_name="op",
             service_name="svc",
-            start_time=datetime.now(timezone.utc),
+            start_time=datetime.now(UTC),
         )
         span.finish()
         return span
@@ -485,3 +486,10 @@ class TestIntegration:
         tracer.finish_span(span)
         provider.force_flush()
         assert len(exporter.get_finished_spans()) == 0
+
+    def test_span_becomes_library_event_envelope(self, m):
+        context = m.TraceContext(trace_id="a" * 32, parent_id="b" * 16, trace_flags=0x01, trace_state="vendor=one")
+        envelope = context.to_event_envelope("evt-1", "order.created", "gateway", {"id": "1"})
+        assert envelope.event_id == "evt-1"
+        assert envelope.get_trace().traceparent == context.to_traceparent()
+        assert envelope.get_trace().tracestate == "vendor=one"

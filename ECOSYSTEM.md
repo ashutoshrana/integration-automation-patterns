@@ -15,11 +15,11 @@
 
 | Broker | Pattern | Status |
 |--------|---------|--------|
-| Apache Kafka | `KafkaEventEnvelope` — partition key, schema version, DLQ routing | ✅ Implemented |
-| RabbitMQ | AMQP envelope adapter | 🔲 Planned |
-| AWS SQS / SNS | SQS envelope + SNS fan-out pattern | 🔲 Planned |
-| Azure Service Bus | Session-based ordering envelope | 🔲 Planned |
-| Google Pub/Sub | Push/pull envelope adapter | 🔲 Planned |
+| Apache Kafka | `KafkaEventEnvelope` — partition key, schema version, DLQ routing. Optional extras call kafka-python, confluent-kafka, or aiokafka; the envelope does not import a client | ✅ Implemented |
+| RabbitMQ | `RabbitMQEnvelope` — exchange, routing key, DLQ | ✅ Implemented |
+| AWS SQS / SNS | `SQSEventEnvelope` — queue send params and SNS fan-out unwrap | ✅ Implemented |
+| Azure Service Bus | `AzureServiceBusEnvelope` — session id and application properties | ✅ Implemented |
+| Google Pub/Sub | `GCPPubSubEnvelope` — push and pull delivery | ✅ Implemented |
 | Redis Streams | Lightweight stream envelope | 🔲 Planned |
 
 ---
@@ -33,7 +33,7 @@
 | Salesforce | `X-Salesforce-Signature: sha256=<hex>` | ✅ Implemented |
 | ServiceNow | `X-ServiceNow-Signature: sha256=<hex>` | ✅ Implemented |
 | HubSpot | `X-HubSpot-Signature-v3: sha256=<hex>` | 🔲 Planned |
-| Twilio | `X-Twilio-Signature` (HMAC-SHA1) | 🔲 Planned |
+| Twilio | `X-Twilio-Signature` — HMAC-SHA1 auth token or HMAC-SHA256 shared key, form and JSON bodies | ✅ Implemented |
 
 ---
 
@@ -58,7 +58,7 @@
 | Transactional Outbox | `OutboxProcessor` — broker-agnostic relay | ✅ Implemented |
 | Saga Orchestrator | `SagaOrchestrator` — forward + compensation | ✅ Implemented |
 | Bulkhead | Thread pool isolation | 🔲 Planned |
-| Rate Limiter | Token bucket / sliding window | 🔲 Planned |
+| Rate Limiter | `TokenBucketRateLimiter` / `SlidingWindowRateLimiter` | ✅ Implemented |
 | Timeout | Callable deadline enforcement | 🔲 Planned |
 
 ---

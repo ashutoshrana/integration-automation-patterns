@@ -36,7 +36,22 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["EventReplayEngine", "ReplayResult", "ReplayFilter", "SQLiteReplayStore"]
+__all__ = ["EventReplayEngine", "ReplayResult", "ReplayFilter", "SQLiteReplayStore", "canonical_replay_key"]
+
+
+def canonical_replay_key(event_id: str, event_type: str, payload: Any) -> str:
+    """SHA-256 of event id, event type, and canonical JSON payload.
+
+    MCP tool helpers and ``EventReplayEngine`` share this hash so a published
+    tool event is recognized by the replay store.
+    """
+    event_id = str(event_id or "")
+    event_type = str(event_type or "")
+    payload = payload or {}
+    if not event_id:
+        raise ValueError("event_id is required for replay")
+    encoded = json.dumps([event_id, event_type, payload], sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode()).hexdigest()
 
 
 @dataclass
@@ -205,13 +220,11 @@ class EventReplayEngine:
 
         SHA-256 of (event_id + event_type + stable payload repr).
         """
-        event_id = str(getattr(event, "event_id", "") or "")
-        event_type = str(getattr(event, "event_type", "") or "")
-        payload = getattr(event, "payload", {}) or {}
-        if not event_id:
-            raise ValueError("event_id is required for replay")
-        encoded = json.dumps([event_id, event_type, payload], sort_keys=True, separators=(",", ":"), allow_nan=False)
-        return hashlib.sha256(encoded.encode()).hexdigest()
+        return canonical_replay_key(
+            str(getattr(event, "event_id", "") or ""),
+            str(getattr(event, "event_type", "") or ""),
+            getattr(event, "payload", {}) or {},
+        )
 
     async def _fetch(self, f: ReplayFilter) -> list[Any]:
         kwargs: dict[str, Any] = {"limit": f.max_events}
