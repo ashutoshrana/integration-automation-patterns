@@ -1,6 +1,6 @@
 # Public Roadmap
 
-PyPI serves 0.46.0, released 2026-11-02. The notes below describe the tree after that release, including changes that are not in the published distribution yet. This is not a delivery schedule.
+Version 0.47.0 was released on 2026-12-04. The notes below describe the tree at that release. This is not a delivery schedule.
 
 ## Shipped
 

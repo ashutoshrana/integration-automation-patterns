@@ -63,15 +63,15 @@ Installer examples keep the security-qualified package floor. If that release is
 Requires Python 3.11 or newer. Python 3.10 reached end of life on 1 October 2026.
 
 ```bash
-pip install 'integration-automation-patterns>=0.46.0'
+pip install 'integration-automation-patterns>=0.47.0'
 ```
 
 Optional extras:
 
 ```bash
-pip install 'integration-automation-patterns[kafka]>=0.46.0'
-pip install 'integration-automation-patterns[fastapi]>=0.46.0'
-pip install 'integration-automation-patterns[pydantic]>=0.46.0'
+pip install 'integration-automation-patterns[kafka]>=0.47.0'
+pip install 'integration-automation-patterns[fastapi]>=0.47.0'
+pip install 'integration-automation-patterns[pydantic]>=0.47.0'
 ```
 
 ### Optional dependency support
@@ -340,7 +340,7 @@ for event_id, payload in store.pending():
 store.consume(event_id, payload, effect)
 ```
 
-Install `pip install 'integration-automation-patterns[mcp]>=0.46.0'` for the MCP SDK
+Install `pip install 'integration-automation-patterns[mcp]>=0.47.0'` for the MCP SDK
 v1 resource server (`mcp>=1.30,<2`). Install
 `pip install 'integration-automation-patterns[mcp-v2]'` for the SDK v2 adapter
 (`MCPServer`, `mcp>=2.3,<3`). The two extras cannot be installed together:

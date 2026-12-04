@@ -8,6 +8,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.47.0] — 2026-12-04
+
 - Require Python 3.11. Python 3.10 reached end of life on 1 Oct 2026, and current FastAPI and Starlette releases require 3.11.
 - Add an MCP SDK v2 adapter (`mcp-v2` extra) using `MCPServer`. Keep the v1 adapter on `mcp>=1.30,<2`; SDK v2 removes `mcp.server.fastmcp`.
 - Deduplicate MCP tool retries on a caller idempotency key committed in the SQLite outbox. A new JSON-RPC id or `inputResponses` does not create a second row. Publication markers stay on the replay store and use the same canonical key.
